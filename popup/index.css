@@ -2,6 +2,10 @@ body {
 	background: #131921;
 	color: #ffffff;
 	font-size: 14px;
+	/* 長い文は句読点の後で折り返す */
+	max-width: 380px;
+	word-break: keep-all;
+	overflow-wrap: anywhere;
 }
 
 a {

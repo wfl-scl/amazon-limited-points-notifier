@@ -1,16 +1,21 @@
 
 function updateBadge(storageItems) {
 	let showBadge, textColor, badgeColor;
-	if (storageItems['limitedPoints'] != null) {
-		// 期間限定ポイントが残っているときのバッジ
-		showBadge = storageItems['limitedPoints'] !== '0';
-		textColor = '#000000';
-		badgeColor = '#0080c0';
-	} else {
+	if (storageItems['limitedPoints'] == null || storageItems['fetchError'] != null) {
 		// 期間限定ポイントが取得できていないときのバッジ
 		showBadge = true;
 		textColor = '#ffffff';
 		badgeColor = '#ff0000';
+	} else if (storageItems['fetchWarnings']?.length > 0) {
+		// ページの一部を読み取れなかったときのバッジ
+		showBadge = true;
+		textColor = '#000000';
+		badgeColor = '#ffd000';
+	} else {
+		// 期間限定ポイントが残っているときのバッジ
+		showBadge = storageItems['limitedPoints'] !== '0';
+		textColor = '#000000';
+		badgeColor = '#0080c0';
 	}
 
 	browser.browserAction.setBadgeText({

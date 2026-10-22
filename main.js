@@ -21,16 +21,46 @@ function getElementAsync(parent, selector) {
 	});
 }
 
+// 文字がlabelだけの要素を探し、その次の要素に書かれた数値を返す
+// data-testidで見つからないときの予備
+function findValueByLabel(document, label) {
+	for (const element of document.querySelectorAll('body *')) {
+		if (element.childElementCount !== 0 || element.textContent.trim() !== label) {
+			continue;
+		}
+		const value = element.nextElementSibling?.textContent.trim();
+		if (value != null && /^[\d,]+$/.test(value)) {
+			return value;
+		}
+	}
+	return null;
+}
+
 async function fetchLimitedPointsAsync() {
 	const response = await fetch('https://www.amazon.co.jp/mypoints');
 	const html = await response.text();
 	const document = new DOMParser().parseFromString(html, 'text/html');
+	const fetchWarnings = [];
 	const points = document.querySelector(
 		'[data-testid="time-limited-points-value"]' // 期間限定ポイント
 		//'[data-testid="regular-points-value"]' // 通常ポイント
 	);
+	let limitedPoints = points?.textContent.trim();
+	if (limitedPoints == null) {
+		limitedPoints = findValueByLabel(document, '期間限定ポイント');
+		if (limitedPoints == null) {
+			// ログインしていないとログイン画面へリダイレクトされる
+			// ログイン画面のURLは途中で変わるので、リダイレクトされたかだけを見る
+			return {
+				fetchError: response.redirected ? 'notLoggedIn' : 'notFound'
+			};
+		}
+		fetchWarnings.push('pointsFoundByLabel');
+	}
 	const result = {
-		limitedPoints: points?.textContent.trim()
+		limitedPoints: limitedPoints,
+		fetchError: null,
+		fetchWarnings: fetchWarnings
 	};
 	const expiration = document.querySelector(
 		'[data-testid="expiry-table-expired-date"] .display-expiry-date-text' // 期間限定ポイント
@@ -42,12 +72,20 @@ async function fetchLimitedPointsAsync() {
 		result['limitedPointsExpiration'] = new Date(milliseconds).toISOString();
 	} else {
 		result['limitedPointsExpiration'] = null;
+		if (limitedPoints !== '0') {
+			// 期間限定ポイントが残っていれば有効期限も表示されているはず
+			fetchWarnings.push('expirationNotFound');
+		}
 	}
 	return result;
 }
 
 async function tryAddLimitedPointElementAsync(limitedPoints) {
 	const pointsElement = document.querySelector('#nav-discobar-jppoints-link');
+	if (pointsElement == null) {
+		// ヘッダーにAmazonポイントが表示されていない
+		return false;
+	}
 	if (pointsElement.querySelector(`#${limitedPointsElementId}`)) {
 		// 挿入済み
 		return false;
@@ -81,26 +119,29 @@ async function mainAsync() {
 	const storageItems = await storage.get(null);
 
 	let updateRequired;
-	if (storageItems['lastUpdate'] != null) {
-		const lastUpdate = new Date(storageItems['lastUpdate']);
-		updateRequired = new Date() > lastUpdate.setSeconds(lastUpdate.getSeconds() + updateInterval);
+	if (storageItems['lastFetch'] != null) {
+		const lastFetch = new Date(storageItems['lastFetch']);
+		updateRequired = new Date() > lastFetch.setSeconds(lastFetch.getSeconds() + updateInterval);
 	} else {
 		updateRequired = true;
 	}
 
 	if (updateRequired) {
-		const limitedPoints = await fetchLimitedPointsAsync();
-		if (limitedPoints != null) {
-			Object.assign(storageItems, limitedPoints);
-			storageItems['lastUpdate'] = new Date().toISOString();
-			storage.set(storageItems);
-
-			// background側に通知
-			browser.runtime.sendMessage({
-				type: 'updated',
-				storageItems: storageItems
-			});
+		// 取得に失敗したときは前回取得した値を残す
+		const fetchResult = await fetchLimitedPointsAsync();
+		Object.assign(storageItems, fetchResult);
+		const now = new Date().toISOString();
+		storageItems['lastFetch'] = now;
+		if (fetchResult['fetchError'] == null) {
+			storageItems['lastUpdate'] = now;
 		}
+		storage.set(storageItems);
+
+		// background側に通知
+		browser.runtime.sendMessage({
+			type: 'updated',
+			storageItems: storageItems
+		});
 	}
 
 	if (storageItems['limitedPoints'] != null) {
