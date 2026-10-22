@@ -26,8 +26,8 @@ async function fetchLimitedPointsAsync() {
 	const html = await response.text();
 	const document = new DOMParser().parseFromString(html, 'text/html');
 	const points = document.querySelector(
-		'[data-testid="time-limited-available-points-value"]' // 期間限定ポイント
-		//'[data-testid="available-regular-points-value"]' // 通常ポイント
+		'[data-testid="time-limited-points-value"]' // 期間限定ポイント
+		//'[data-testid="regular-points-value"]' // 通常ポイント
 	);
 	const result = {
 		limitedPoints: points?.textContent.trim()

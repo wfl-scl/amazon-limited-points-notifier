@@ -1,14 +1,19 @@
 {
 	"manifest_version": 2,
 	"name": "AmazonLimitedPointsNotifier",
-	"version": "1.3",
+	"version": "1.4",
 	"description": "Amazonの期間限定ポイントの期限切れをお知らせ",
 	"icons": {
 		"48": "icons/icon-48.png"
 	},
 	"browser_specific_settings": {
 		"gecko": {
-			"id": "{be5a09b7-e21d-4f59-97b4-d757abb82bd6}"
+			"id": "{be5a09b7-e21d-4f59-97b4-d757abb82bd6}",
+			"data_collection_permissions": {
+				"required": [
+					"none"
+				]
+			}
 		}
 	},
 	"content_scripts": [
