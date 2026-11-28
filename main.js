@@ -62,13 +62,17 @@ async function fetchLimitedPointsAsync() {
 		fetchError: null,
 		fetchWarnings: fetchWarnings
 	};
-	const expiration = document.querySelector(
-		'[data-testid="expiry-table-expired-date"] .display-expiry-date-text' // 期間限定ポイント
+	// 有効期限が複数あると行も複数になると見て、最も早いものを取る
+	const expirations = document.querySelectorAll(
+		'[data-testid="expiry-row"] .display-expiry-date-text' // 期間限定ポイント
 		//'[data-testid="regular-points-expired-date"] .display-expiry-date-text' // 通常ポイント
 	);
-	if (expiration != null) {
-		// textContentは後から設定されるっぽいのでdatasetから取得する
-		const milliseconds = parseInt(expiration.dataset['dateTimestamp']);
+	// textContentは後から設定されるっぽいのでdatasetから取得する
+	const timestamps = Array.from(expirations)
+		.map(expiration => parseInt(expiration.dataset['dateTimestamp']))
+		.filter(milliseconds => !Number.isNaN(milliseconds));
+	if (timestamps.length > 0) {
+		const milliseconds = Math.min(...timestamps);
 		result['limitedPointsExpiration'] = new Date(milliseconds).toISOString();
 	} else {
 		result['limitedPointsExpiration'] = null;
